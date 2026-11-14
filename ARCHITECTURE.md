@@ -100,7 +100,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 
 ## Keymaps
 - One file per game in `firmware/keymaps/`, auto-collected by CMake (re-run on build when files are added). 1..10 files.
-- Sorted filename order = slot: `01_default.c` → 1, `02_ssbu.c` → 2, … 10th → 0.
+- Sorted filename order = slot: `01_default.c` → 1, `02_mk8.c` → 2, … 10th → 0.
 - **Ctrl + Shift + 1..9, 0** (number row, left or right modifiers) switches. Pad goes neutral only once a digit is in the chord, so Ctrl/Shift held before it still reach the game briefly. Selection saved in flash, restored at boot.
 - Format:
   ```c
@@ -138,7 +138,18 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 - Opposing directions (A+D) → center.
 - Diagonals normalized so magnitude ≈ full tilt.
 
-## SSBU keymap (`02_ssbu.c`, slot 2)
+## MK8 keymap (`02_mk8.c`, slot 2)
+| Key (DE layout) | Controller |
+|---|---|
+| W A S D | Left stick |
+| J | A (accelerate) |
+| K | B (brake) |
+| ö / Shift (L/R) | L (item) |
+| Space / Caps Lock | ZR (drift) |
+| L | X |
+| Backspace | + |
+
+## SSBU keymap (`03_ssbu.c`, slot 3)
 | Key (DE layout) | Controller |
 |---|---|
 | W A S D | Left stick |
@@ -170,7 +181,7 @@ Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core
 firmware/
   CMakeLists.txt
   src/              modules above
-  keymaps/          one keymap per game (01_default.c, 02_ssbu.c, ...)
+  keymaps/          one keymap per game (01_default.c, 02_mk8.c, 03_ssbu.c, ...)
   lib/Pico-PIO-USB/ submodule
 docs/               wiring, flashing, pairing notes
 ```
