@@ -74,7 +74,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 | `kb_host.c` | Core 1: PIO-USB host, HID boot-protocol keyboards (up to 4, hubs ok) → key bitmap. NKRO later |
 | `usb_descriptors.c` | Wired USB device/config/HID/string descriptors |
 | `keymap.c` | Key set → `pad_state` (buttons, hat, sticks) via active keymap. Ctrl+Shift+1..9,0 hotkey selects keymap |
-| `keymap_def.h` | Authoring macros for `firmware/keymaps/*.c` (`KEYMAP`, `BTN`, `DPAD`, `LSTICK`, `RSTICK`, `HALF_TILT`, `RSTICK_FOLLOW`) |
+| `keymap_def.h` | Authoring macros for `firmware/keymaps/*.c` (`KEYMAP`, `BTN`, `DPAD`, `LSTICK`, `RSTICK`, `HALF_TILT`, `TILT`, `RSTICK_FOLLOW`) |
 | `keymaps_registry.c.in` | Template; CMake generates the keymap list from `firmware/keymaps/*.c` |
 | `settings.c` | Persistent settings (selected keymap) in flash sector at `flash end − 4 sectors`, below BTstack bank + RP2350-E10 sector. Writes via `flash_safe_execute` (pauses core 1 briefly) |
 | `pad_state.h` | Neutral controller state struct used by all outputs |
@@ -101,18 +101,21 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 ## Keymaps
 - One file per game in `firmware/keymaps/`, auto-collected by CMake (re-run on build when files are added). 1..10 files.
 - Sorted filename order = slot: `01_default.c` → 1, `02_mk8.c` → 2, … 10th → 0.
-- **Ctrl + Shift + 1..9, 0** (number row, left or right modifiers) switches. Pad goes neutral only once a digit is in the chord, so Ctrl/Shift held before it still reach the game briefly. Selection saved in flash, restored at boot.
+- **Ctrl + Shift + 1..9, 0** (number row, left or right modifiers) switches. Pad goes neutral only once a digit is in the chord, so Ctrl/Shift held before it still reach the game briefly. Selection saved in flash, restored at boot. LED confirms: 300 ms off, then n flashes (150 ms on/off) for slot n (slot 0 = 10), also when re-selecting the active slot.
 - Format:
   ```c
   #include "keymap_def.h"
   KEYMAP("Zelda") {
       LSTICK(W, UP),          // key names = HID_KEY_* without prefix
+      LSTICK_DIAG(E, UP, RIGHT), // diagonal key; each stick key adds one unit vector (E + W = NNE)
       BTN(SPACE, A),          // PAD_BTN_* without prefix
       DPAD(ARROW_UP, UP),
-      HALF_TILT(CONTROL_LEFT), // left stick only
+      HALF_TILT(CONTROL_LEFT), // left stick only, 50 %; TILT(key, percent) for other magnitudes
       RSTICK_FOLLOW(CAPS_LOCK),// while held: left-stick keys drive the right stick at full tilt, left stick neutral
+      LSTICK_REFLICK(SHIFT_LEFT), // on press with left/right/down held: left stick neutral 20 ms, then re-flicks
   };
   ```
+- Optional per-keymap settings: `KEYMAP("SSBU", .lstick_ramp_ms = 15, .lstick_ramp_start_pct = 20, .input_buffer_ms = 5)`.
 - A key may appear in several entries (e.g. `BTN(J, A)` + `HALF_TILT(J)`).
 - Max 128 entries per keymap; compiled with `-Wall -Werror` so typos fail the build.
 - Key names are US HID positions. German layout: `ö` = `SEMICOLON`, `<` (left of Y) = `EUROPE_2` (NUBS), `ä` = `APOSTROPHE`, `ü` = `BRACKET_LEFT`.
@@ -136,7 +139,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 | Scroll Lock (hold 3 s) | BT pairing mode (forget old pairing) |
 
 - Opposing directions (A+D) → center.
-- Diagonals normalized so magnitude ≈ full tilt.
+- Stick = normalized sum of the pressed keys' unit vectors (diagonals ≈ full tilt; cardinal + adjacent diagonal key = 22.5° steps).
 
 ## MK8 keymap (`02_mk8.c`, slot 2)
 | Key (DE layout) | Controller |
@@ -152,17 +155,26 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 ## SSBU keymap (`03_ssbu.c`, slot 3)
 | Key (DE layout) | Controller |
 |---|---|
-| W A S D | Left stick |
-| J | A + half-tilt left stick (tilt attacks; dash attack while running) |
+| W A S D | Left stick N / W / S / E |
+| Q E C Y | Left stick NW / NE / SE / SW; with an adjacent WASD key → 16 directions (E + W = NNE, E + D = ENE) |
+| J | A + 65 % tilt left stick (tilt attacks; dash attack while running) |
 | K | B |
-| L (hold) | Smash: WASD drives right stick at full tilt, left stick neutral |
-| Space / Caps Lock | X (jump) |
-| Shift (L/R) / ö | ZL (shield) |
-| < (NUBS, hold) | Half-tilt left stick |
-| Backspace | + |
+| I | X (jump) |
+| O / Space | Y |
+| H | L |
+| P / Caps Lock | ZR |
+| Shift (L/R) / ö | ZL (shield); pressed with a sideways / down direction held → stick re-flicks = roll / spot dodge |
+| L (hold) | Smash: stick keys drive right stick at full tilt, left stick neutral |
+| < (NUBS, hold) | 65 % tilt left stick |
+| Esc | + |
+| Backspace | - |
 
+- Left stick ramp: each axis starts at 20 % of target and ramps to 100 % over 15 ms when it leaves center or flips.
+
+- 5 ms input buffer (`.input_buffer_ms`): first key change opens a window, all changes within it are applied at once, so near-simultaneous chords (e.g. J + A/D) don't depend on press order. Adds ≤ 5 ms latency.
 - Smash key releases the left stick so a held run direction + C-stick isn't read as a dash attack.
-- Unmapped: Y, L, R, ZR, -, D-pad, stick clicks, Home, Capture.
+- Shield reflick: shield press while left/right/down held → left stick neutral 20 ms (> 1 game frame), then the held direction returns as a fresh flick inside the shield.
+- Unmapped: R, D-pad, stick clicks, Home, Capture.
 
 ## Latency
 Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core 0 busy loop (`keymap_apply`) → HORIPAD report → Switch.
@@ -172,7 +184,7 @@ Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core
 - Known stall: keymap switch erases a flash sector synchronously (~45 ms typ, up to ~400 ms), pausing both cores. Accepted, switching doesn't happen mid-game.
 
 ## Roadmap
-1. **Wired MVP** – PIO-USB keyboard host + HORIPAD output. *Verified on PC (joy.cpl), Switch untested.* Keymap profiles (Ctrl+Shift+digit) implemented, untested on hardware. MVP LED: off = no keyboard, blink = keyboard but no Switch, on = both.
+1. **Wired MVP** – PIO-USB keyboard host + HORIPAD output. *Verified on PC (joy.cpl), Switch untested.* Keymap profiles (Ctrl+Shift+digit) implemented, untested on hardware. MVP LED: off = no keyboard, blink = keyboard but no Switch, on = both. Keymap select flashes the slot number.
 2. **Bluetooth** – Pro Controller over BTstack. Highest risk part, no known finished Pico implementation.
 3. **Optional** – wired Pro Controller mode reusing `procon.c` (USB handshake `0x80` cmds).
 

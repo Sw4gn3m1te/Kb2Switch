@@ -11,17 +11,32 @@
 
 #define DEV_RHPORT 0
 #define LED_BLINK_MS 500
+#define LED_FLASH_MS 150
 
-// LED: off = no keyboard, blink = keyboard but no Switch, on = keyboard + Switch
+// LED: off = no keyboard, blink = keyboard but no Switch, on = keyboard + Switch.
+// Keymap selection overrides it: off gap, then one flash per slot number, then off gap.
 static void led_task(void) {
     static bool state;
+    static uint8_t flashes;
+    static uint32_t flash_start;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    uint8_t slot = keymap_take_selected();
+    if (slot) {
+        flashes = slot;
+        flash_start = now;
+    }
+
     bool want;
-    if (kb_host_count() == 0) {
+    uint32_t phase = (now - flash_start) / LED_FLASH_MS;
+    if (flashes && phase >= 2u * flashes + 4) flashes = 0;
+    if (flashes) {
+        want = phase >= 2 && phase < 2u * flashes + 2 && (phase & 1) == 0;
+    } else if (kb_host_count() == 0) {
         want = false;
     } else if (tud_mounted()) {
         want = true;
     } else {
-        want = (to_ms_since_boot(get_absolute_time()) / LED_BLINK_MS) & 1;
+        want = (now / LED_BLINK_MS) & 1;
     }
     if (want != state) {
         state = want;
