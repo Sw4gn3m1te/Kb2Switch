@@ -53,6 +53,7 @@ add_executable(kbswitch
     src/kb_host.c
     src/keymap.c
     src/settings.c
+    src/display.c
     src/out_usb_horipad.c
     src/usb_descriptors.c
     ${KEYMAP_SOURCES}
@@ -66,6 +67,8 @@ target_link_libraries(kbswitch PRIVATE
     pico_multicore
     pico_flash
     hardware_flash
+    hardware_spi
+    hardware_dma
     pico_cyw43_arch_none
     tinyusb_device
     tinyusb_host

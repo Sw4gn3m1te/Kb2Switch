@@ -5,6 +5,7 @@
 #include "pico/stdlib.h"
 #include "tusb.h"
 
+#include "display.h"
 #include "kb_host.h"
 #include "keymap.h"
 #include "out_usb_horipad.h"
@@ -55,6 +56,8 @@ int main(void) {
     if (cyw43_arch_init()) printf("cyw43 init failed\n");
 
     kb_host_start();
+    // After cyw43_arch_init (claims the low DMA channels); display uses DMA 10, PIO-USB 11
+    display_init();
 
     tusb_rhport_init_t dev_init = {.role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_AUTO};
     tusb_init(DEV_RHPORT, &dev_init);
@@ -67,5 +70,6 @@ int main(void) {
         keymap_apply(&keys, &pad);
         out_usb_horipad_task(&pad);
         led_task();
+        display_task();
     }
 }

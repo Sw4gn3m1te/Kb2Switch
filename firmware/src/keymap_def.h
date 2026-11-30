@@ -19,6 +19,9 @@
 #define TILT(key, percent) {HID_KEY_##key, ACT_HALF_TILT, ((percent) * 127 + 50) / 100}
 #define HALF_TILT(key)   TILT(key, 50)
 #define RSTICK_FOLLOW(key) {HID_KEY_##key, ACT_RSTICK_FOLLOW, 0}
+// Tilt with the magnitude from .tilt1_pct / .tilt2_pct, editable at runtime in .editable keymaps
+#define TILT1(key) {HID_KEY_##key, ACT_TILT_PARAM, 0}
+#define TILT2(key) {HID_KEY_##key, ACT_TILT_PARAM, 1}
 
 // Fixed-size table so the count needs no trailer macro; zeroed tail slots terminate it
 // Optional keymap_t fields as designated initializers: KEYMAP("SSBU", .lstick_ramp_ms = 20)

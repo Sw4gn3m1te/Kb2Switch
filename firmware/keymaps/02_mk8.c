@@ -14,6 +14,8 @@ KEYMAP("MK8") {
     BTN(SPACE, ZR),
     BTN(CAPS_LOCK, ZR),
     BTN(L, X),
+    BTN(T, ZL),
 
     BTN(BACKSPACE, PLUS),
+    BTN(ESCAPE, MINUS),
 };

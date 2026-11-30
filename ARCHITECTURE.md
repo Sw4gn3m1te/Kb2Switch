@@ -19,6 +19,7 @@ Standalone box that turns a USB keyboard into a Nintendo Switch controller. No P
 | 2× 22 Ω resistor (optional) | Series on D+/D- |
 | Micro-USB cable + USB-A(f)→USB-C(m) adapter | Pico → Switch (wired) / power bank (BT mode) |
 | USB power bank or charger | Power in BT mode |
+| Hailege 0.96" 7-pin SPI OLED (SSD1306, 128×64) | Active keymap + edit mode |
 
 ### Wiring (keyboard socket)
 | Socket | Pico |
@@ -29,6 +30,19 @@ Standalone box that turns a USB keyboard into a Nintendo Switch controller. No P
 | GND | GND (pin 3) |
 
 GP0/GP1 stay free for the debug UART.
+
+### Wiring (OLED, SPI1)
+| OLED pin | Pico |
+|---|---|
+| GND | GND (pin 18) |
+| VCC | 3V3 OUT (pin 36) |
+| D0 (SCK) | GP10 (pin 14) |
+| D1 (MOSI) | GP11 (pin 15) |
+| RES | GP14 (pin 19) |
+| DC | GP12 (pin 16) |
+| CS | GP13 (pin 17) |
+
+- 10 MHz SPI, CS held low permanently (only device on the bus). Frame (1024 B) goes out via DMA 10, redrawn only when the shown state changes.
 
 ### Debug UART (optional)
 - Pico TX = GP0 (pin 1), 115200 8N1, prints mount/unmount logs.
@@ -63,6 +77,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 |---|---|
 | PIO0, lowest free DMA channels | CYW43 driver (initialised first) |
 | PIO1 SM0–2, DMA 11 | PIO-USB host |
+| SPI1, DMA 10, GP10–GP14 | OLED |
 | USB rhport 0 | TinyUSB device (Switch) |
 | USB rhport 1 | TinyUSB host via PIO-USB (keyboard) |
 
@@ -73,10 +88,11 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 | `tusb_config.h` | TinyUSB dual-role config |
 | `kb_host.c` | Core 1: PIO-USB host, HID boot-protocol keyboards (up to 4, hubs ok) → key bitmap. NKRO later |
 | `usb_descriptors.c` | Wired USB device/config/HID/string descriptors |
-| `keymap.c` | Key set → `pad_state` (buttons, hat, sticks) via active keymap. Ctrl+Shift+1..9,0 hotkey selects keymap |
-| `keymap_def.h` | Authoring macros for `firmware/keymaps/*.c` (`KEYMAP`, `BTN`, `DPAD`, `LSTICK`, `RSTICK`, `HALF_TILT`, `TILT`, `RSTICK_FOLLOW`) |
+| `keymap.c` | Key set → `pad_state` (buttons, hat, sticks) via active keymap. Ctrl+Shift+1..9,0 hotkey selects keymap, Ctrl+Shift+Enter edit mode, live tuning values |
+| `display.c` | SSD1306 driver + screens (overview, edit mode), 5×7 font |
+| `keymap_def.h` | Authoring macros for `firmware/keymaps/*.c` (`KEYMAP`, `BTN`, `DPAD`, `LSTICK`, `RSTICK`, `HALF_TILT`, `TILT`, `TILT1`, `TILT2`, `RSTICK_FOLLOW`) |
 | `keymaps_registry.c.in` | Template; CMake generates the keymap list from `firmware/keymaps/*.c` |
-| `settings.c` | Persistent settings (selected keymap) in flash sector at `flash end − 4 sectors`, below BTstack bank + RP2350-E10 sector. Writes via `flash_safe_execute` (pauses core 1 briefly) |
+| `settings.c` | Persistent settings (selected keymap + tuning of the editable keymap) in two alternating flash sectors at `flash end − 4/5 sectors`, below BTstack bank + RP2350-E10 sector. Record = magic, sequence number, data, FNV-1a checksum; newest valid copy wins, the older one is overwritten, so a power loss mid-write keeps the previous state. No write if unchanged. Reads the old single-copy `KBS1` record once. Writes via `flash_safe_execute` (pauses core 1 briefly) |
 | `pad_state.h` | Neutral controller state struct used by all outputs |
 | `out_usb_horipad.c` | Wired output: HORIPAD-compatible HID (VID `0x0F0D` PID `0x0092`), no handshake needed |
 | `procon.c` | Pro Controller protocol core: 0x30 input reports, 0x21 subcommand replies (device info, SPI flash reads for calibration/colors, report mode, player lights, …) |
@@ -116,24 +132,22 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
   };
   ```
 - Optional per-keymap settings: `KEYMAP("SSBU", .lstick_ramp_ms = 15, .lstick_ramp_start_pct = 20, .input_buffer_ms = 5)`.
+- `TILT1(key)` / `TILT2(key)`: tilt with the magnitude from `.tilt1_pct` / `.tilt2_pct`. `.editable = true` enables edit mode for the keymap (see below).
 - A key may appear in several entries (e.g. `BTN(J, A)` + `HALF_TILT(J)`).
 - Max 128 entries per keymap; compiled with `-Wall -Werror` so typos fail the build.
 - Key names are US HID positions. German layout: `ö` = `SEMICOLON`, `<` (left of Y) = `EUROPE_2` (NUBS), `ä` = `APOSTROPHE`, `ü` = `BRACKET_LEFT`.
 
 ## Default keymap (`01_default.c`)
-| Key | Controller |
+| Key (DE layout) | Controller |
 |---|---|
 | W A S D | Left stick |
-| I J K L | Right stick |
-| Arrow keys | D-pad |
-| Space / Shift / E / Q | A / B / X / Y |
-| R / F | L / ZL |
-| U / O | R / ZR |
-| Enter / Backspace | + / - |
-| C / V | Left / Right stick click |
-| H | Home |
-| P | Capture |
-| Left Ctrl (hold) | Half-tilt left stick (walk) |
+| Arrow keys | Right stick |
+| L / K / I / J | A / B / X / Y |
+| U / O | L / R |
+| Z / P | ZL / ZR |
+| + / - | + / - |
+| X / , | Left / Right stick click |
+| Esc | Home |
 | Ctrl + Shift + 1..9, 0 | Select keymap 1..10 (all keymaps) |
 | Pause (planned) | Toggle wired ↔ Bluetooth |
 | Scroll Lock (hold 3 s) | BT pairing mode (forget old pairing) |
@@ -150,7 +164,9 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 | ö / Shift (L/R) | L (item) |
 | Space / Caps Lock | ZR (drift) |
 | L | X |
+| T | ZL |
 | Backspace | + |
+| Esc | - |
 
 ## SSBU keymap (`03_ssbu.c`, slot 3)
 | Key (DE layout) | Controller |
@@ -176,12 +192,43 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 - Shield reflick: shield press while left/right/down held → left stick neutral 20 ms (> 1 game frame), then the held direction returns as a fresh flick inside the shield.
 - Unmapped: R, D-pad, stick clicks, Home, Capture.
 
+## SSBU_custom keymap (`04_ssbu_custom.c`, slot 4)
+Same mapping and defaults as SSBU, but `.editable = true`: the values below can be tuned live on the OLED. J uses `TILT1`, < uses `TILT2`.
+
+### Edit mode (editable keymaps only)
+| Key | Action |
+|---|---|
+| Ctrl + Shift + Enter | Enter / leave edit mode. Leaving saves to flash, only if the values differ from what is stored |
+| ← / → | Previous / next value (wraps) |
+| ↑ / ↓ | +1 / −1, clamped to the range; held: repeats after 400 ms every 50 ms |
+
+| Display | Value | Range | Default |
+|---|---|---|---|
+| LS Ramp MS | `lstick_ramp_ms` | 0–255 ms | 15 |
+| LS RmpMin% | `lstick_ramp_start_pct` | 0–100 % | 20 |
+| Buffer MS | `input_buffer_ms` | 0–255 ms | 5 |
+| Jab Tilt% | `tilt1_pct` (J) | 1–100 % | 65 |
+| Tilt Mod% | `tilt2_pct` (<) | 1–100 % | 65 |
+
+- Changes apply immediately; all other keys keep working, arrow keys are swallowed while editing.
+- Ctrl+Shift+digit is ignored while editing.
+- In editable keymaps the pad is neutral while Ctrl is held (Ctrl is no game key there), so the hotkey leaks no Shift = shield. Press Ctrl first.
+- Unplugging while in edit mode loses the unsaved changes.
+- Saved values are only used while the keymap file still has the defaults they were tuned from; changing a default in `04_ssbu_custom.c` and reflashing resets the tuning to the new defaults.
+- Hotkeys and menu keys go through the input buffer too, so a large Buffer MS delays them.
+
+### Display
+- Line 1 always: `Slot N - Name`.
+- Normal: LS Ramp MS / LS RmpMin% / Buffer MS of the active keymap; editable keymaps also show both tilt values and `Ctrl+Shift+Enter=Edit`.
+- Edit mode: `EDIT n/5`, `*` if changed since entering, parameter name, value in large digits.
+
 ## Latency
 Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core 0 busy loop (`keymap_apply`) → HORIPAD report → Switch.
 - No sleeps, debounce, queues or logging in the hot path. Firmware adds < 0.1 ms.
 - Gamepad IN endpoint `bInterval = 1` (1 ms, minimum at full speed). Report sent on change, resent every 8 ms otherwise.
 - Dominant factor = keyboard's own polling interval (1 ms gaming boards, often 8 ms on cheap ones). Use a 1000 Hz keyboard.
-- Known stall: keymap switch erases a flash sector synchronously (~45 ms typ, up to ~400 ms), pausing both cores. Accepted, switching doesn't happen mid-game.
+- Known stall: keymap switch and leaving edit mode with changes erase a flash sector synchronously (~45 ms typ, up to ~400 ms), pausing both cores. Accepted, neither happens mid-game.
+- OLED: redraw (~0.1 ms) only on state change, transfer via DMA; no cost while nothing changes.
 
 ## Roadmap
 1. **Wired MVP** – PIO-USB keyboard host + HORIPAD output. *Verified on PC (joy.cpl), Switch untested.* Keymap profiles (Ctrl+Shift+digit) implemented, untested on hardware. MVP LED: off = no keyboard, blink = keyboard but no Switch, on = both. Keymap select flashes the slot number.
@@ -193,7 +240,7 @@ Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core
 firmware/
   CMakeLists.txt
   src/              modules above
-  keymaps/          one keymap per game (01_default.c, 02_mk8.c, 03_ssbu.c, ...)
+  keymaps/          one keymap per game (01_default.c, 02_mk8.c, 03_ssbu.c, 04_ssbu_custom.c, ...)
   lib/Pico-PIO-USB/ submodule
 docs/               wiring, flashing, pairing notes
 ```
