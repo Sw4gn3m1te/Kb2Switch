@@ -7,7 +7,7 @@ Standalone box that turns a USB keyboard into a Nintendo Switch controller. No P
 
 ```
                                           ┌── micro-USB (native USB device) ──> Switch   [wired]
-[Keyboard] ─USB-A─> GP0/GP1 (PIO-USB host) ─ Pico 2 W
+[Keyboard] ─USB-A─> GP2/GP3 (PIO-USB host) ─ Pico 2 W
                                           └── CYW43 Bluetooth Classic ~~~~~~~~> Switch   [bluetooth]
 ```
 
@@ -20,6 +20,33 @@ Standalone box that turns a USB keyboard into a Nintendo Switch controller. No P
 | Micro-USB cable + USB-A(f)→USB-C(m) adapter | Pico → Switch (wired) / power bank (BT mode) |
 | USB power bank or charger | Power in BT mode |
 | Hailege 0.96" 7-pin SPI OLED (SSD1306, 128×64) | Active keymap + edit mode |
+
+### Pinout (top view, USB up)
+```
+                                ┌───┤ USB ├───┐
+UART TX → Uno pin 1 ──  GP0  1 ─┤             ├─ 40 VBUS     ──── KB VBUS
+                        GP1  2 ─┤             ├─ 39 VSYS
+KB GND ───────────────  GND  3 ─┤             ├─ 38 GND
+KB D+ ────────────────  GP2  4 ─┤             ├─ 37 3V3_EN
+KB D- ────────────────  GP3  5 ─┤             ├─ 36 3V3 OUT  ──── OLED VCC
+                        GP4  6 ─┤             ├─ 35 ADC_VREF
+                        GP5  7 ─┤             ├─ 34 GP28
+                        GND  8 ─┤             ├─ 33 GND
+                        GP6  9 ─┤  Pico 2 W   ├─ 32 GP27
+                        GP7 10 ─┤             ├─ 31 GP26
+                        GP8 11 ─┤             ├─ 30 RUN
+                        GP9 12 ─┤             ├─ 29 GP22
+                        GND 13 ─┤             ├─ 28 GND
+OLED D0 (SCK) ──────── GP10 14 ─┤             ├─ 27 GP21
+OLED D1 (MOSI) ─────── GP11 15 ─┤             ├─ 26 GP20
+OLED DC ────────────── GP12 16 ─┤             ├─ 25 GP19
+OLED CS ────────────── GP13 17 ─┤             ├─ 24 GP18
+OLED GND ─────────────  GND 18 ─┤             ├─ 23 GND
+OLED RES ───────────── GP14 19 ─┤             ├─ 22 GP17
+                       GP15 20 ─┤             ├─ 21 GP16
+                                └─────────────┘
+```
+KB = USB-A socket, OLED = Hailege SPI OLED, UART = optional debug.
 
 ### Wiring (keyboard socket)
 | Socket | Pico |
