@@ -21,30 +21,30 @@ Standalone box that turns a USB keyboard into a Nintendo Switch controller. No P
 | USB power bank or charger | Power in BT mode |
 | Hailege 0.96" 7-pin SPI OLED (SSD1306, 128×64) | Active keymap + edit mode |
 
-### Pinout (top view, USB up)
+### Pinout (bottom view, USB up: board flipped, pin 1 top right)
 ```
-                                ┌───┤ USB ├───┐
-UART TX → Uno pin 1 ──  GP0  1 ─┤             ├─ 40 VBUS     ──── KB VBUS
-                        GP1  2 ─┤             ├─ 39 VSYS
-KB GND ───────────────  GND  3 ─┤             ├─ 38 GND
-KB D+ ────────────────  GP2  4 ─┤             ├─ 37 3V3_EN
-KB D- ────────────────  GP3  5 ─┤             ├─ 36 3V3 OUT  ──── OLED VCC
-                        GP4  6 ─┤             ├─ 35 ADC_VREF
-                        GP5  7 ─┤             ├─ 34 GP28
-                        GND  8 ─┤             ├─ 33 GND
-                        GP6  9 ─┤  Pico 2 W   ├─ 32 GP27
-                        GP7 10 ─┤             ├─ 31 GP26
-                        GP8 11 ─┤             ├─ 30 RUN
-                        GP9 12 ─┤             ├─ 29 GP22
-                        GND 13 ─┤             ├─ 28 GND
-OLED D0 (SCK) ──────── GP10 14 ─┤             ├─ 27 GP21
-OLED D1 (MOSI) ─────── GP11 15 ─┤             ├─ 26 GP20
-OLED DC ────────────── GP12 16 ─┤             ├─ 25 GP19
-OLED CS ────────────── GP13 17 ─┤             ├─ 24 GP18
-OLED GND ─────────────  GND 18 ─┤             ├─ 23 GND
-OLED RES ───────────── GP14 19 ─┤             ├─ 22 GP17
-                       GP15 20 ─┤             ├─ 21 GP16
-                                └─────────────┘
+                                  ┌───┤ USB ├───┐
+KB VBUS ────────────     VBUS 40 ─┤             ├─  1 GP0   ──── UART TX → Uno pin 1
+                         VSYS 39 ─┤             ├─  2 GP1
+                          GND 38 ─┤             ├─  3 GND   ──── KB GND
+                       3V3_EN 37 ─┤             ├─  4 GP2   ──── KB D+
+OLED VCC ───────────  3V3 OUT 36 ─┤             ├─  5 GP3   ──── KB D-
+                     ADC_VREF 35 ─┤             ├─  6 GP4
+                         GP28 34 ─┤             ├─  7 GP5
+                          GND 33 ─┤             ├─  8 GND
+                         GP27 32 ─┤             ├─  9 GP6
+                         GP26 31 ─┤  Pico 2 W   ├─ 10 GP7
+                          RUN 30 ─┤   BOTTOM    ├─ 11 GP8
+                         GP22 29 ─┤             ├─ 12 GP9
+                          GND 28 ─┤             ├─ 13 GND
+                         GP21 27 ─┤             ├─ 14 GP10  ──── OLED SCL
+                         GP20 26 ─┤             ├─ 15 GP11  ──── OLED SDA
+                         GP19 25 ─┤             ├─ 16 GP12  ──── OLED DC
+                         GP18 24 ─┤             ├─ 17 GP13  ──── OLED CS
+                          GND 23 ─┤             ├─ 18 GND   ──── OLED GND
+                         GP17 22 ─┤             ├─ 19 GP14  ──── OLED RES
+                         GP16 21 ─┤             ├─ 20 GP15
+                                  └─────────────┘
 ```
 KB = USB-A socket, OLED = Hailege SPI OLED, UART = optional debug.
 
@@ -63,11 +63,13 @@ GP0/GP1 stay free for the debug UART.
 |---|---|
 | GND | GND (pin 18) |
 | VCC | 3V3 OUT (pin 36) |
-| D0 (SCK) | GP10 (pin 14) |
-| D1 (MOSI) | GP11 (pin 15) |
+| SCL / D0 (SCK) | GP10 (pin 14) |
+| SDA / D1 (MOSI) | GP11 (pin 15) |
 | RES | GP14 (pin 19) |
 | DC | GP12 (pin 16) |
 | CS | GP13 (pin 17) |
+
+Some boards print I2C-style labels (SCL/SDA) on the SPI pins: 7 pins with DC/CS means it's still SPI.
 
 - 10 MHz SPI, CS held low permanently (only device on the bus). Frame (1024 B) goes out via DMA 10, redrawn only when the shown state changes.
 
@@ -144,7 +146,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 ## Keymaps
 - One file per game in `firmware/keymaps/`, auto-collected by CMake (re-run on build when files are added). 1..10 files.
 - Sorted filename order = slot: `01_default.c` → 1, `02_mk8.c` → 2, … 10th → 0.
-- **Ctrl + Shift + 1..9, 0** (number row, left or right modifiers) switches. Pad goes neutral only once a digit is in the chord, so Ctrl/Shift held before it still reach the game briefly. Selection saved in flash, restored at boot. LED confirms: 300 ms off, then n flashes (150 ms on/off) for slot n (slot 0 = 10), also when re-selecting the active slot.
+- **Ctrl + Shift + 1..9, 0** (number row, left or right modifiers) switches. Pad goes neutral only once a digit is in the chord, so Ctrl/Shift held before it still reach the game briefly. Selection saved in flash, restored at boot. LED confirms: 300 ms off, then one 150 ms flash, also when re-selecting the active slot.
 - Format:
   ```c
   #include "keymap_def.h"
@@ -200,7 +202,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 |---|---|
 | W A S D | Left stick N / W / S / E |
 | Q E C Y | Left stick NW / NE / SE / SW; with an adjacent WASD key → 16 directions (E + W = NNE, E + D = ENE) |
-| J | A + 65 % tilt left stick (tilt attacks; dash attack while running) |
+| J | A + 65 % tilt left stick (`TILT1`; tilt attacks; dash attack while running) |
 | K | B |
 | I | X (jump) |
 | O / Space | Y |
@@ -208,7 +210,7 @@ Rejected: Uno R3 (no USB host, no BT, too slow for bit-banged host), ESP32-S3 (B
 | P / Caps Lock | ZR |
 | Shift (L/R) / ö | ZL (shield); pressed with a sideways / down direction held → stick re-flicks = roll / spot dodge |
 | L (hold) | Smash: stick keys drive right stick at full tilt, left stick neutral |
-| < (NUBS, hold) | 65 % tilt left stick |
+| < (NUBS, hold) | 65 % tilt left stick (`TILT2`) |
 | Esc | + |
 | Backspace | - |
 
@@ -245,8 +247,8 @@ Same mapping and defaults as SSBU, but `.editable = true`: the values below can 
 - Hotkeys and menu keys go through the input buffer too, so a large Buffer MS delays them.
 
 ### Display
-- Line 1 always: `Slot N - Name`.
-- Normal: LS Ramp MS / LS RmpMin% / Buffer MS of the active keymap; editable keymaps also show both tilt values and `Ctrl+Shift+Enter=Edit`.
+- Two-colour panel: rows 0–15 yellow, rest blue. `Slot N - Name` always sits in the yellow part, everything else starts at row 18.
+- Normal: all five values for keymaps with `.show_tuning = true` (SSBU) or `.editable = true` (SSBU_custom); other keymaps show only the name.
 - Edit mode: `EDIT n/5`, `*` if changed since entering, parameter name, value in large digits.
 
 ## Latency
@@ -258,7 +260,7 @@ Path: keyboard → PIO-USB host (core 1, busy loop) → spinlock keyset → core
 - OLED: redraw (~0.1 ms) only on state change, transfer via DMA; no cost while nothing changes.
 
 ## Roadmap
-1. **Wired MVP** – PIO-USB keyboard host + HORIPAD output. *Verified on PC (joy.cpl), Switch untested.* Keymap profiles (Ctrl+Shift+digit) implemented, untested on hardware. MVP LED: off = no keyboard, blink = keyboard but no Switch, on = both. Keymap select flashes the slot number.
+1. **Wired MVP** – PIO-USB keyboard host + HORIPAD output. *Verified on PC (joy.cpl), Switch untested.* Keymap profiles (Ctrl+Shift+digit) implemented, untested on hardware. MVP LED: off = no keyboard, blink = keyboard but no Switch, on = both. Keymap select flashes once.
 2. **Bluetooth** – Pro Controller over BTstack. Highest risk part, no known finished Pico implementation.
 3. **Optional** – wired Pro Controller mode reusing `procon.c` (USB handshake `0x80` cmds).
 

@@ -15,15 +15,14 @@
 #define LED_FLASH_MS 150
 
 // LED: off = no keyboard, blink = keyboard but no Switch, on = keyboard + Switch.
-// Keymap selection overrides it: off gap, then one flash per slot number, then off gap.
+// Keymap selection overrides it: off gap, one flash, off gap.
 static void led_task(void) {
     static bool state;
     static uint8_t flashes;
     static uint32_t flash_start;
     uint32_t now = to_ms_since_boot(get_absolute_time());
-    uint8_t slot = keymap_take_selected();
-    if (slot) {
-        flashes = slot;
+    if (keymap_take_selected()) {
+        flashes = 1;
         flash_start = now;
     }
 

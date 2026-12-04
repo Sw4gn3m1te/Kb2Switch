@@ -327,7 +327,7 @@ void keymap_status(keymap_status_t *out) {
     memset(out, 0, sizeof *out);
     out->slot = active + 1;
     out->name = keymaps[active]->name;
-    out->editable = keymaps[active]->editable;
+    out->show_tuning = keymaps[active]->editable || keymaps[active]->show_tuning;
     out->editing = editing;
     out->unsaved = editing && memcmp(&tuning, &edit_start, sizeof tuning) != 0;
     out->param = edit_param;

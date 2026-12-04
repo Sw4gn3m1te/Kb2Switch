@@ -49,7 +49,8 @@ typedef struct {
             KEYMAP_TUNING_FIELDS
         };
     };
-    bool editable; // Ctrl+Shift+Enter edit mode, tuning saved in flash
+    bool editable;    // Ctrl+Shift+Enter edit mode, tuning saved in flash
+    bool show_tuning; // display lists the tuning values (always on for editable keymaps)
 } keymap_t;
 
 typedef struct {
@@ -69,7 +70,7 @@ static inline uint8_t *tuning_value(keymap_tuning_t *t, uint8_t param) {
 typedef struct {
     uint8_t slot; // 1..10
     const char *name;
-    bool editable;
+    bool show_tuning;
     bool editing;
     bool unsaved;    // edit mode: tuning differs from when edit mode was entered
     uint8_t param;   // edit mode: selected tuning_params index

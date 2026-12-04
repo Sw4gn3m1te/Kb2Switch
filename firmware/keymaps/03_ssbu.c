@@ -1,6 +1,10 @@
 #include "keymap_def.h"
 
-KEYMAP("SSBU", .lstick_ramp_ms = 15, .lstick_ramp_start_pct = 20, .input_buffer_ms = 5) {
+KEYMAP("SSBU", .show_tuning = true,
+       .lstick_ramp_ms = 15, .lstick_ramp_start_pct = 20, .input_buffer_ms = 5,
+       .tilt1_pct = 65,  // "Jab Tilt%" on the display
+       .tilt2_pct = 65)  // "Tilt Mod%"
+{
     LSTICK(W, UP),
     LSTICK(A, LEFT),
     LSTICK(S, DOWN),
@@ -12,8 +16,8 @@ KEYMAP("SSBU", .lstick_ramp_ms = 15, .lstick_ramp_start_pct = 20, .input_buffer_
 
     // Same key twice: A press with tilted left stick = tilt attack
     BTN(J, A),
-    TILT(J, 65),
-    TILT(EUROPE_2, 65), // NUBS, DE layout: <
+    TILT1(J),
+    TILT2(EUROPE_2), // NUBS, DE layout: <
 
     BTN(K, B),
     BTN(I, X),

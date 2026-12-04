@@ -23,6 +23,7 @@
 #define H 64
 #define CHAR_W 6 // 5 px glyph + 1 px gap
 #define COLS (W / CHAR_W)
+#define BODY_Y 18 // two-colour panel: rows 0-15 yellow (title), body starts in the blue part
 
 static uint8_t fb[W * H / 8]; // SSD1306 layout: 8 pages of 128 columns, bit 0 = top row of the page
 static int dma_ch = -1;
@@ -95,38 +96,31 @@ static int draw_text(int x, int y, const char *s, int scale) {
     return x;
 }
 
-static void hline(int y) {
-    for (int x = 0; x < W; x++) pixel(x, y);
-}
-
 static void render(const keymap_status_t *st) {
     char line[COLS + 1];
     memset(fb, 0, sizeof fb);
 
     snprintf(line, sizeof line, "Slot %u - %s", st->slot % 10, st->name); // slot 10 = key 0
-    draw_text(0, 0, line, 1);
-    hline(10);
+    draw_text(0, 4, line, 1);
 
     if (st->editing) {
         // EDIT  n/5  * (unsaved)
         snprintf(line, sizeof line, "EDIT %10u/%u %c", st->param + 1, TUNING_PARAM_COUNT, st->unsaved ? '*' : ' ');
-        draw_text(0, 14, line, 1);
-        draw_text(0, 28, tuning_params[st->param].label, 1);
+        draw_text(0, BODY_Y, line, 1);
+        draw_text(0, BODY_Y + 11, tuning_params[st->param].label, 1);
         keymap_tuning_t t = st->tuning;
         snprintf(line, sizeof line, "%u", *tuning_value(&t, st->param));
         int w = (int)strlen(line) * CHAR_W * 3;
-        draw_text((W - w) / 2, 40, line, 3);
+        draw_text((W - w) / 2, BODY_Y + 23, line, 3);
         return;
     }
 
-    // Overview: editable keymaps list every value, others only the three that apply to all keymaps
-    uint8_t n = st->editable ? TUNING_PARAM_COUNT : 3;
+    if (!st->show_tuning) return;
     keymap_tuning_t t = st->tuning;
-    for (uint8_t i = 0; i < n; i++) {
+    for (uint8_t i = 0; i < TUNING_PARAM_COUNT; i++) {
         snprintf(line, sizeof line, "%-10s %9u", tuning_params[i].label, *tuning_value(&t, i));
-        draw_text(0, 14 + i * 8, line, 1);
+        draw_text(0, BODY_Y + i * 9, line, 1);
     }
-    if (st->editable) draw_text(0, 56, "Ctrl+Shift+Enter=Edit", 1);
 }
 
 static void send_frame(void) {
